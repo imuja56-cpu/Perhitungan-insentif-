@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17324d">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Employee Incentive Management</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#182433;background:#f3f6f9}
+*{box-sizing:border-box}body{margin:0}header{background:#17324d;color:#fff;padding:18px 16px}
+header h1{font-size:20px;margin:0 0 5px}header p{margin:0;color:#d6e1eb;font-size:13px}
+main{max-width:920px;margin:auto;padding:14px}.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:12px}
+.tabs button{white-space:nowrap;border:1px solid #cbd5df;background:#fff;border-radius:9px;padding:10px 12px;color:#23384d}
+.tabs button.active{background:#17324d;color:#fff;border-color:#17324d}
+.panel,.card{background:#fff;border:1px solid #e0e6ec;border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{font-size:12px;font-weight:650;display:block;margin-bottom:5px;color:#425466}
+input,select{width:100%;padding:10px;border:1px solid #cbd5df;border-radius:8px;background:#fff;font:inherit;min-width:0}
+.field{min-width:0}.wide{grid-column:1/-1}
+button{border:0;border-radius:9px;padding:11px 14px;background:#1769aa;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#e9eff5;color:#23384d}button.danger{background:#a72d2d}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+small,.muted{color:#667788;font-size:12px}.notice{padding:10px;border-radius:8px;background:#fff5d9;color:#664d00;font-size:13px;margin:10px 0}
+.good{background:#e5f5eb;color:#175c32}.bad{background:#fde8e8;color:#8a2020}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}td,th{padding:8px;border-bottom:1px solid #e4e9ee;text-align:left;vertical-align:top}th{background:#f5f7f9}
+.num{text-align:right;font-variant-numeric:tabular-nums}.hidden{display:none!important}
+.employee{border:1px solid #e0e6ec;border-radius:9px;padding:10px;margin:8px 0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{background:#f5f8fb;padding:10px;border-radius:9px}.kpi b{display:block;font-size:16px;margin-top:4px}
+details{border-top:1px solid #e4e9ee;padding:9px 0}summary{font-weight:700;cursor:pointer}
+footer{text-align:center;padding:20px;color:#6c7b89;font-size:11px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.wide{grid-column:auto}}
+@media print{header,.tabs,.actions,.no-print{display:none!important}body{background:#fff}main{max-width:none;padding:0}.panel,.card{border:0}}
+</style>
+</head>
+<body>
+<header><h1>Employee Incentive Management</h1><p>Kalkulator pembagian insentif • Versi 1.0</p></header>
+<main>
+<div class="tabs no-print">
+<button class="active" data-tab="calc">Perhitungan</button>
+<button data-tab="history">Riwayat</button>
+<button data-tab="rules">Aturan</button>
+</div>
+<section id="calc" class="tabcontent">
+<div class="panel">
+<h2>Data Perhitungan</h2>
+<div class="grid">
+<div class="field"><label>Store sumber</label><input id="store" placeholder="Contoh: RC Malinau"></div>
+<div class="field"><label>Kategori struktur</label><select id="category"><option value="1">Kategori 1 — 3 Supervisor</option><option value="2">Kategori 2 — 2 Supervisor</option><option value="3">Kategori 3 — 1 Supervisor + Crew Incharge</option></select></div>
+<div class="field"><label>Tanggal mulai periode</label><input id="start" type="date"></div>
+<div class="field"><label>Tanggal akhir periode</label><input id="end" type="date"></div>
+<div class="field"><label>Total insentif (Rp)</label><input id="total" type="number" min="0" step="1" placeholder="Contoh: 3000000"></div>
+<div class="field"><label>Metode input</label><select id="mode"><option value="individual">Individu (prorata)</option><option value="manual">Manual (tanpa prorata)</option></select></div>
+</div>
+<div id="modeWarning" class="notice">Mode individu menghitung prorata berdasarkan tanggal mulai penempatan di store sumber dan tanggal rotasi keluar.</div>
+</div>
+
+<div class="panel" id="manualPanel">
+<h2>Input Jumlah Karyawan — Manual</h2>
+<div id="supervisorManual"></div><div id="crewManual"></div>
+<div class="notice">Mode manual menganggap setiap karyawan aktif sepanjang periode penuh. Tidak dapat menghitung tanggal masuk atau rotasi individual.</div>
+</div>
+<div class="panel" id="individualPanel">
+<h2>Input Karyawan — Individu</h2>
+<p class="muted">Gunakan kode anonim, bukan nama lengkap. Jabatan dan tanggal berlaku untuk penempatan di store sumber yang dihitung.</p>
+<div id="supervisorIndividual"></div>
+<h3>Daftar Crew</h3><div id="crewList"></div>
+<div class="actions"><button type="button" id="addCrew" class="secondary">+ Tambah Crew</button></div>
+</div>
+<div class="panel">
+<h2>Hasil Perhitungan</h2>
+<div class="actions no-print"><button id="calculate">Hitung Insentif</button><button id="reset" class="secondary">Reset Form</button></div>
+<div id="result"><p class="muted">Masukkan data, lalu tekan Hitung Insentif.</p></div>
+<div class="actions no-print hidden" id="exportActions"><button id="save">Simpan ke Riwayat</button><button id="csv" class="secondary">Ekspor CSV</button><button id="pdf" class="secondary">Cetak / Simpan PDF</button></div>
+</div>
+</section>
+<section id="history" class="tabcontent hidden"><div class="panel"><h2>Riwayat Perhitungan</h2><div id="historyList"></div></div></section>
+<section id="rules" class="tabcontent hidden"><div class="panel">
+<h2>Aturan Perhitungan</h2>
+<p><b>Kategori 1:</b> Supervisor 50%, Crew 50%. Supervisor: 1st Man 40%, 2nd Man 35%, 3rd Man 25%. Poin Crew: Trainee 2, Junior 3, Senior 4.</p>
+<p><b>Kategori 2:</b> Supervisor 40%, Crew 60%. Jika 2nd Man lulus Fastrek: 1st Man 55%, 2nd Man 45%. Jika masih trainee/Fastrek: 60% dan 40%. Poin Crew: Trainee 2, Junior 3, Senior 4, Crew Incharge 4.</p>
+<p><b>Kategori 3:</b> Supervisor 1st Man menerima 70% dari pool Supervisor awal 40%; 30% pool Supervisor dialihkan ke Crew. Hasil akhir: Supervisor 28%, Crew 72%. Poin Crew: Trainee 2, Junior 3, Senior 4, Crew Incharge 5.</p>
+<p><b>Prorata:</b> poin jabatan × hari aktif penempatan di store sumber ÷ hari kalender periode. Tanggal rotasi keluar tidak dihitung. Tidak ada batas minimal masa kerja.</p>
+<p><b>Pembulatan:</b> Largest Remainder Method: nominal dibulatkan ke bawah, sisa rupiah diberikan berdasarkan pecahan desimal terbesar. Kode karyawan menjadi pemecah seri.</p>
+<div class="notice">Versi 1.0 adalah alat bantu awal. Verifikasi struktur dan hasil dengan data uji sebelum digunakan untuk pembayaran aktual. Mode manual tidak menghitung prorata individual.</div>
+</div></section>
+</main><footer>Employee Incentive Management • Data disimpan lokal pada perangkat/browser ini.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
+const roles={1:[['Trainee',2],['Junior',3],['Senior',4]],2:[['Trainee',2],['Junior',3],['Senior',4],['Crew Incharge',4]],3:[['Trainee',2],['Junior',3],['Senior',4],['Crew Incharge',5]]};
+let lastResult=null, crewCounter=0;
+function dateVal(v){return v?new Date(v+'T00:00:00'):null}
+function days(a,b){return Math.floor((b-a)/86400000)+1}
+function supervisorFields(){
+ const c=+$('category').value;
+ const names=c===1?['1st Man','2nd Man','3rd Man']:c===2?['1st Man','2nd Man']:['1st Man'];
+ $('supervisorManual').innerHTML='<h3>Jumlah Supervisor</h3><div class="grid">'+names.map((n,i)=>`<div><label>${n}</label><input type="number" min="0" step="1" id="sm${i}" value="1"></div>`).join('')+
+ (c===2?'<div><label>Status 2nd Man</label><select id="fastrek"><option value="passed">Sudah lulus Fastrek</option><option value="trainee">Masih Supervisor Trainee/Fastrek</option></select></div>':'')+'</div>';
+ $('supervisorIndividual').innerHTML='<h3>Supervisor (jumlah dan pembagian sesuai kategori)</h3><div class="grid">'+names.map((n,i)=>`<div><label>${n} — jumlah</label><input type="number" min="0" step="1" id="si${i}" value="1"></div>`).join('')+
+ (c===2?'<div><label>Status 2nd Man</label><select id="fastrek2"><option value="passed">Sudah lulus Fastrek</option><option value="trainee">Masih Supervisor Trainee/Fastrek</option></select></div>':'')+'</div>';
+}
+function crewFields(){
+ $('crewManual').innerHTML='<h3>Jumlah Crew</h3><div class="grid">'+roles[+$('category').value].map(([r])=>`<div><label>${r}</label><input type="number" min="0" step="1" id="cm-${r}" value="0"></div>`).join('')+'</div>';
+}
+function addCrew(){
+ crewCounter++;const id='crew-'+crewCounter;const opts=roles[+$('category').value].map(([r])=>`<option>${r}</option>`).join('');
+ const el=document.createElement('div');el.className='employee';el.id=id;
+ el.innerHTML=`<div class="grid"><div><label>Kode karyawan anonim</label><input class="code" placeholder="Contoh: C001"></div><div><label>Jabatan terakhir</label><select class="role">${opts}</select></div><div><label>Tanggal mulai penempatan di store</label><input class="placed" type="date"></div><div><label>Tanggal rotasi keluar (opsional)</label><input class="rotated" type="date"></div></div><div class="actions"><button class="danger remove" type="button">Hapus</button></div>`;
+ el.querySelector('.remove').onclick=()=>el.remove();$('crewList').appendChild(el);
+}
+function updateMode(){
+ const manual=$('mode').value==='manual';$('manualPanel').classList.toggle('hidden',!manual);$('individualPanel').classList.toggle('hidden',manual);
+ $('modeWarning').textContent=manual?'Mode manual menganggap semua karyawan aktif sepanjang periode penuh. Prorata masa kerja dan rotasi tidak dihitung.':'Mode individu menghitung prorata berdasarkan tanggal mulai penempatan di store sumber dan tanggal rotasi keluar.';
+}
+function readSupervisors(manual){
+ const c=+$('category').value, names=c===1?['1st Man','2nd Man','3rd Man']:c===2?['1st Man','2nd Man']:['1st Man'];
+ return names.map((n,i)=>({role:n,count:Number($( (manual?'sm':'si')+i)?.value||0)}));
+}
+function largestRemainder(rows,pool){
+ const sum=rows.reduce((s,r)=>s+r.raw,0);if(!rows.length||sum===0)return {rows,pool,held:pool};
+ const factor=pool/sum;let used=0;
+ rows.forEach(r=>{r.exact=r.raw*factor;r.amount=Math.floor(r.exact);r.remainder=r.exact-r.amount;used+=r.amount});
+ let left=Math.round(pool-used);
+ const ranked=[...rows].sort((a,b)=>b.remainder-a.remainder||String(a.code).localeCompare(String(b.code)));
+ for(let i=0;i<left;i++)ranked[i%ranked.length].amount++;
+ return {rows,pool,held:0};
+}
+function calculate(){
+ const start=dateVal($('start').value),end=dateVal($('end').value),total=Number($('total').value),cat=+$('category').value,manual=$('mode').value==='manual';
+ if(!start||!end||end<start||!Number.isSafeInteger(total)||total<0){alert('Periksa tanggal periode dan total insentif. Total harus bilangan rupiah bulat dan tidak negatif.');return}
+ const periodDays=days(start,end),sup=readSupervisors(manual);
+ if(sup.some(x=>!Number.isInteger(x.count)||x.count<0)){alert('Jumlah Supervisor tidak valid.');return}
+ if(cat===1&&sup.some(x=>x.count!==1)){alert('Kategori 1 memerlukan tepat satu orang untuk setiap posisi Supervisor.');return}
+ if(cat===2&&sup.some(x=>x.count!==1)){alert('Kategori 2 memerlukan tepat satu 1st Man dan satu 2nd Man.');return}
+ if(cat===3&&sup[0].count!==1){alert('Kategori 3 memerlukan tepat satu Supervisor 1st Man.');return}
+ let crew=[];
+ if(manual){
+  for(const [role,points] of roles[cat]){const count=Number($('cm-'+role).value||0);if(!Number.isInteger(count)||count<0){alert('Jumlah Crew tidak valid.');return}
+   for(let i=0;i<count;i++)crew.push({code:role+'-'+String(i+1).padStart(2,'0'),role,points,days:periodDays,periodDays,prorated:points,raw:points,manual:true})}
+ }else{
+  const codes=new Set();
+  for(const el of $('crewList').children){
+   const code=el.querySelector('.code').value.trim(),role=el.querySelector('.role').value,placed=dateVal(el.querySelector('.placed').value),rotated=dateVal(el.querySelector('.rotated').value);
+   if(!code||codes.has(code)||!placed){alert('Setiap Crew harus memiliki kode unik dan tanggal mulai penempatan.');return}codes.add(code);
+   if(!roles[cat].some(x=>x[0]===role)){alert('Jabatan tidak sesuai kategori.');return}
+   if(placed>end||(rotated&&rotated<=placed)){alert('Tanggal penempatan/rotasi tidak valid untuk kode '+code);return}
+   const activeEnd=rotated&&rotated<end?new Date(rotated.getTime()-86400000):end;
+   const activeStart=placed>start?placed:start;
+   const activeDays=activeEnd<activeStart?0:days(activeStart,activeEnd);
+   const points=roles[cat].find(x=>x[0]===role)[1],prorated=points*activeDays/periodDays;
+   crew.push({code,role,points,days:activeDays,periodDays,prorated,raw:prorated,manual:false});
+  }
+ }
+ let supervisorPool=total*(cat===1?.5:.4),crewPool=total*(cat===1?.5:.6),transfer=0;
+ if(cat===3){transfer=supervisorPool*.3;supervisorPool*=.7;crewPool+=transfer}
+ let supShares=[];
+ if(cat===1)supShares=[['1st Man',.4],['2nd Man',.35],['3rd Man',.25]];
+ if(cat===2){const passed=(manual?$('fastrek'): $('fastrek2')).value==='passed';supShares=passed?[['1st Man',.55],['2nd Man',.45]]:[['1st Man',.60],['2nd Man',.40]]}
+ if(cat===3)supShares=[['1st Man',1]];
+ const supervisorResults=supShares.map(([role,pct])=>({role,pct,amount:supervisorPool*pct}));
+ const crewSum=crew.reduce((s,x)=>s+x.raw,0);
+ const rounded=largestRemainder(crew,crewPool);
+ const held=crewSum===0?crewPool:0;
+ const paid=crewSum===0?0:rounded.rows.reduce((s,x)=>s+x.amount,0);
+ const supervisorPaid=supervisorResults.reduce((s,x)=>s+x.amount,0);
+ const sumFinal=supervisorPaid+paid+held;
+ lastResult={store:$('store').value||'(belum diisi)',category:cat,start:$('start').value,end:$('end').value,total,periodDays,manual,supervisorPool,crewPool,transfer,supervisorResults,crew:rounded.rows,held,paid,supervisorPaid,sumFinal,difference:total-sumFinal};
+ renderResult(lastResult);$('exportActions').classList.remove('hidden');
+}
+function renderResult(r){
+ const supRows=r.supervisorResults.map(x=>`<tr><td>${x.role}</td><td class="num">${(x.pct*100).toFixed(2)}%</td><td class="num">${fmt(x.amount)}</td></tr>`).join('');
+ const crewRows=r.crew.map(x=>`<tr><td>${x.code}</td><td>${x.role}</td><td class="num">${x.points}</td><td class="num">${x.days}/${x.periodDays}</td><td class="num">${x.prorated.toFixed(6)}</td><td class="num">${fmt(x.exact||0)}</td><td class="num"><b>${fmt(x.amount||0)}</b></td></tr>`).join('');
+ const sumPoints=r.crew.reduce((s,x)=>s+x.prorated,0);
+ $('result').innerHTML=`<div class="kpis"><div class="kpi"><small>Total insentif</small><b>${fmt(r.total)}</b></div><div class="kpi"><small>Pool Supervisor</small><b>${fmt(r.supervisorPool)}</b></div><div class="kpi"><small>Pool Crew</small><b>${fmt(r.crewPool)}</b></div></div>
+ <details open><summary>1. Pembagian awal dan transfer pool</summary><p>Total insentif = ${fmt(r.total)}. Kategori ${r.category}.</p><p>Pool Supervisor setelah aturan kategori = ${fmt(r.supervisorPool)}. Pool Crew akhir = ${fmt(r.crewPool)}.${r.transfer?` Transfer dari Supervisor ke Crew = ${fmt(r.transfer)}.`:''}</p></details>
+ <details open><summary>2. Pembagian Supervisor</summary><table><tr><th>Jabatan</th><th class="num">Persentase</th><th class="num">Nominal</th></tr>${supRows}</table><small>Rumus nominal = pool Supervisor × persentase jabatan.</small></details>
+ <details open><summary>3. Perhitungan poin Crew</summary><p>Total poin prorata = <b>${sumPoints.toFixed(6)}</b>. ${r.manual?'Mode manual: semua karyawan dianggap aktif sepanjang periode penuh.':'Prorata = poin jabatan × hari aktif ÷ hari kalender periode.'}</p>
+ <div style="overflow:auto"><table><tr><th>Kode</th><th>Jabatan</th><th class="num">Poin</th><th class="num">Hari aktif/periode</th><th class="num">Poin prorata</th><th class="num">Nominal asli</th><th class="num">Nominal akhir</th></tr>${crewRows||'<tr><td colspan="7">Tidak ada Crew dimasukkan.</td></tr>'}</table></div></details>
+ <details open><summary>4. Pembulatan dan rekonsiliasi</summary><p>Rupiah per poin = ${fmt(sumPoints? r.crewPool/sumPoints:0)}. Pembulatan menggunakan Largest Remainder Method pada nominal setiap karyawan.</p><p>Supervisor = ${fmt(r.supervisorPaid)}; Crew dibayarkan = ${fmt(r.paid)}; pool Crew ditahan = ${fmt(r.held)}.</p><p><b>Total rekonsiliasi = ${fmt(r.sumFinal)}; selisih = ${fmt(r.difference)}.</b></p><div class="notice ${r.difference===0?'good':'bad'}">${r.difference===0?'Rekonsiliasi nominal pool seimbang.':'Ada selisih. Jangan finalisasi sebelum diperiksa.'}</div></details>
+ <p class="muted">Store sumber: ${r.store} • Periode ${r.start} s.d. ${r.end} (${r.periodDays} hari). Hasil ini merupakan draft kalkulasi.</p>`;
+}
+function history(){let h=JSON.parse(localStorage.getItem('eim-history')||'[]');$('historyList').innerHTML=h.length?h.map((x,i)=>`<div class="employee"><b>${x.store}</b><p>Kategori ${x.category} • ${x.start} s.d. ${x.end}</p><b>${fmt(x.total)}</b><p class="muted">Pool Crew ${fmt(x.crewPool)} • Selisih ${fmt(x.difference)}</p><button class="danger" onclick="deleteHistory(${i})">Hapus</button></div>`).join(''):'<p class="muted">Belum ada riwayat tersimpan.</p>'}
+window.deleteHistory=i=>{let h=JSON.parse(localStorage.getItem('eim-history')||'[]');h.splice(i,1);localStorage.setItem('eim-history',JSON.stringify(h));history()};
+$('save').onclick=()=>{if(!lastResult)return;let h=JSON.parse(localStorage.getItem('eim-history')||'[]');h.unshift(lastResult);localStorage.setItem('eim-history',JSON.stringify(h));history();alert('Perhitungan disimpan pada browser/perangkat ini.')};
+$('csv').onclick=()=>{if(!lastResult)return;const r=lastResult,lines=[['Jenis','Kode/Jabatan','Poin','Hari aktif','Poin prorata','Nominal asli','Nominal akhir'],['Ringkasan','Total insentif','','','',r.total,r.total],...r.supervisorResults.map(x=>['Supervisor',x.role,'','','',x.amount,x.amount]),...r.crew.map(x=>['Crew',x.code+' / '+x.role,x.points,x.days,x.prorated,x.exact,x.amount]),['Rekonsiliasi','Crew ditahan','','','',r.held,r.held],['Rekonsiliasi','Selisih','','','',r.difference,r.difference]];const csv=lines.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='laporan-insentif.csv';a.click();URL.revokeObjectURL(a.href)};
+$('pdf').onclick=()=>window.print();
+$('calculate').onclick=calculate;
+$('reset').onclick=()=>{if(confirm('Hapus seluruh input pada form?'))location.reload()};
+$('mode').onchange=updateMode;
+$('category').onchange=()=>{supervisorFields();crewFields();$('crewList').innerHTML='';crewCounter=0;if($('mode').value==='individual')addCrew()};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tabcontent').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='history')history()});
+supervisorFields();crewFields();addCrew();updateMode();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
